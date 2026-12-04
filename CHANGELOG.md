@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.10 — 2026-12-05
+
+### Fixed
+
+- Keep the authentication error visible when Grok requires sign-in during session startup. The chat restores the sign-in panel even after the welcome screen was dismissed, and its sign-in button runs `grok login`.
+- Keep the generic restart message for other CLI exits.
+
+### GitHub Releases VSIX
+
+- `grok-build-1.0.10.vsix`
+
 ## 1.0.9 — 2026-10-27
 
 > Long-running ACP prompts now stay connected while the agent is still producing protocol traffic.
