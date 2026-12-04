@@ -1123,7 +1123,9 @@
     const welcome = $("welcome");
     if (!welcome) return;
     welcome.classList.add("welcome-fade-out");
-    setTimeout(() => clearWelcome(), 400);
+    setTimeout(() => {
+      if (welcome.classList.contains("welcome-fade-out")) clearWelcome();
+    }, 400);
   }
 
   function restoreWelcomeScreen() {
@@ -1209,6 +1211,7 @@
       }
     } else if (status === "error") {
       if (state.connectTimer) { clearTimeout(state.connectTimer); state.connectTimer = null; }
+      state.startingPhase = false;
       if (verEl) {
         verEl.classList.remove("loading-dots", "connected");
         verEl.classList.add("error");
@@ -1256,7 +1259,10 @@
   function showOnboarding(mode, info) {
     info = info || {};
     const welcome = $("welcome");
-    if (welcome) welcome.hidden = false;
+    if (welcome) {
+      welcome.classList.remove("welcome-dismissed", "welcome-fade-out");
+      welcome.hidden = false;
+    }
     state.welcomeVisible = true;
     const onb = $("welcome-onboarding");
     const ver = $("welcome-version");
@@ -1271,12 +1277,16 @@
           `<button class="onb-action onb-secondary" type="button" data-act="recheck">Re-check connection</button>` +
         `</div>`;
     } else if (mode === "auth-required") {
-      if (ver) { ver.classList.remove("loading-dots"); ver.textContent = "Authentication required"; }
+      if (ver) {
+        ver.hidden = false;
+        ver.classList.remove("loading-dots");
+        ver.textContent = info.message || "Authentication required";
+      }
       onb.innerHTML =
         `<div class="onb">` +
           `<p class="onb-heading">Sign in to continue</p>` +
           `<p class="onb-desc"><strong>SuperGrok Heavy subscription</strong> &mdash; required for the <em>Grok Build</em> entitlement.</p>` +
-          `<button class="onb-action" type="button" data-act="runLogin">Open terminal &amp; run <code>grok /login</code></button>` +
+          `<button class="onb-action" type="button" data-act="runLogin">Open terminal &amp; run <code>grok login</code></button>` +
           `<button class="onb-action onb-secondary" type="button" data-act="recheck">Re-check connection</button>` +
         `</div>`;
     } else {
@@ -3068,7 +3078,7 @@
         resetForNewSession();
         break;
       case "onboarding":
-        showOnboarding(msg.state, { platform: msg.platform });
+        showOnboarding(msg.state, { platform: msg.platform, message: msg.message });
         break;
       case "error":
         addError(msg.text);

@@ -1256,10 +1256,11 @@ See design doc for the full rollout diagram.`;
       // (plan/YOLO included); there's no sensible auto-answer.
       this.post({ type: "questionRequest", req });
     });
-    client.on("exit", (code) => {
+    const onExit = (code: number | null) => {
       if (gen !== this.sessionGen) return; // suppress exit events from disposed/replaced clients
       this.post({ type: "exit", code });
-    });
+    };
+    client.on("exit", onExit);
     client.on("stderr", (text: string) => this.output.append(text));
 
     try {
@@ -1364,13 +1365,15 @@ See design doc for the full rollout diagram.`;
     } catch (err) {
       if (gen !== this.sessionGen) { client.dispose(); return undefined; }
       const msg = (err as any).message ?? String(err);
+      const authRequired = /auth|unauthor|forbidden|401|403|api[_\s-]?key|credential|sign.?in/i.test(msg);
+      if (authRequired) client.off("exit", onExit);
       client.dispose();
       this.client = undefined;
       if (this.connectionWatchdog) { clearTimeout(this.connectionWatchdog); this.connectionWatchdog = undefined; }
       this.output.appendLine(`[session] failed: ${msg}`);
       this.post({ type: "connectionState", state: "error", message: msg });
-      if (/auth|unauthor|forbidden|401|403|api[_\s-]?key|credential|sign.?in/i.test(msg)) {
-        this.post({ type: "onboarding", state: "auth-required" });
+      if (authRequired) {
+        this.post({ type: "onboarding", state: "auth-required", message: msg });
       } else {
         this.post({ type: "error", text: `Failed to start Grok: ${msg}` });
       }
@@ -1556,9 +1559,10 @@ See design doc for the full rollout diagram.`;
           this.post({ type: "onboarding", state: "missing-cli" });
           break;
         }
-        const term = vscode.window.createTerminal("Grok Login");
+        const term = vscode.window.createTerminal({
+          name: "Grok Login", shellPath: cliPath, shellArgs: ["login"],
+        });
         term.show();
-        term.sendText(`"${cliPath}" /login`);
         break;
       }
       case "recheckConnection":
@@ -2389,9 +2393,9 @@ See design doc for the full rollout diagram.`;
       this.postChips();
       return;
     }
-    if (this.sessionStartPromise || this.priming) {
+    if (this.priming) {
       this.post({ type: "connectionState", state: "connecting" });
-      if (this.priming) this.post({ type: "setBusy", value: true, locked: true });
+      this.post({ type: "setBusy", value: true, locked: true });
     }
   }
 

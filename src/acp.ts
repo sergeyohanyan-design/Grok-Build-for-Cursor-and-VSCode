@@ -205,11 +205,15 @@ export class AcpClient extends EventEmitter {
       this.opts.log(`[stderr] ${text}`);
       this.emit("stderr", text);
     });
-    this.proc.on("exit", (code) => {
-      this.opts.log(`grok exited with code ${code}`);
+    this.proc.on("exit", () => {
       // Drop the process handle so later writes are skipped rather than hitting
       // a destroyed pipe (`this.proc?` alone stays truthy after exit).
       this.proc = undefined;
+    });
+    // Let the CLI's final RPC response reach its request before rejecting
+    // pending requests with the process exit code.
+    this.proc.on("close", (code) => {
+      this.opts.log(`grok exited with code ${code}`);
       for (const [id, p] of this.pending) {
         this.pending.delete(id);
         if (p.timer) clearTimeout(p.timer);
